@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pond Chimes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Gloock&display=swap">
+<style>
+/* Layout: one full-bleed pond. Title top-left, readout top-right, controls and a note ruler along the bottom. */
+:root {
+  --bg: #080a18;
+  --ink: #fbf3e4;
+  --ink-dim: rgba(251, 243, 228, 0.74);
+  --scrim: 16, 20, 48;
+  --font-display: 'Gloock', Georgia, 'Times New Roman', serif;
+  --font-mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
+  --gutter: 16px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  cursor: crosshair;
+  background: var(--bg);
+}
+#stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+}
+/* Soft vignette plus a darker top and bottom so type stays readable in every light. */
+#stage .shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(var(--scrim), 0.62) 0, rgba(var(--scrim), 0) 30%),
+    linear-gradient(to top, rgba(var(--scrim), 0.78) 0, rgba(var(--scrim), 0) 34%),
+    radial-gradient(120% 90% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(var(--scrim), 0.5) 100%);
+}
+
+.top, .bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.top {
+  top: 0;
+  padding-block: calc(20px + env(safe-area-inset-top, 0px)) 0;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px 32px;
+  flex-wrap: wrap;
+}
+.title { min-width: 0; max-width: 34ch; }
+h1 {
+  margin: 0;
+  font: 400 clamp(2.2rem, 6vw, 3.9rem)/0.95 var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  text-shadow: 0 2px 24px rgba(var(--scrim), 0.55);
+}
+.title p {
+  margin: 12px 0 0;
+  max-width: 38ch;
+  color: var(--ink-dim);
+  line-height: 1.55;
+  text-shadow: 0 1px 12px rgba(var(--scrim), 0.8);
+}
+.read {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+  min-width: 0;
+  text-shadow: 0 1px 12px rgba(var(--scrim), 0.8);
+}
+.read .lbl {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.read .val {
+  font-size: clamp(1.4rem, 3.4vw, 2rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+#count { font-variant-numeric: tabular-nums; }
+
+.bottom {
+  bottom: 0;
+  display: grid;
+  gap: 14px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.dock {
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+  pointer-events: auto;
+}
+.seg, .tog {
+  background: rgba(var(--scrim), 0.5);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(251, 243, 228, 0.22);
+  border-radius: 999px;
+}
+.seg { display: flex; padding: 3px; gap: 2px; }
+.seg label { position: relative; display: block; }
+.seg input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.seg span {
+  display: block;
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  transition: background 0.25s, color 0.25s;
+}
+.seg input:hover + span { color: var(--ink); }
+.seg input:checked + span { background: var(--ink); color: rgb(var(--scrim)); }
+.seg input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.ver a {
+  display: block;
+  padding: 8px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  text-decoration: none;
+  transition: background 0.25s, color 0.25s;
+}
+.ver a:hover { color: var(--ink); }
+.ver a[aria-current="page"] { background: var(--ink); color: rgb(var(--scrim)); }
+.ver a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.tog {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 17px;
+  color: var(--ink);
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s;
+}
+.tog::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  transition: background 0.25s;
+}
+.tog[aria-pressed="true"] { background: var(--ink); color: rgb(var(--scrim)); }
+.tog[aria-pressed="true"]::before { background: currentColor; }
+.tog:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+#ruler {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  pointer-events: auto;
+  border-top: 1px solid rgba(251, 243, 228, 0.16);
+}
+.key {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid rgba(251, 243, 228, 0.1);
+  color: var(--ink-dim);
+  font: 400 12px/1 var(--font-mono);
+  padding: 12px 0 11px;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+.key:last-child { border-right: 0; }
+.key .n { font-weight: 500; font-variant-numeric: tabular-nums; }
+.key .k {
+  font-size: 10px;
+  min-width: 18px;
+  padding: 3px 0;
+  border: 1px solid rgba(251, 243, 228, 0.28);
+  border-radius: 4px;
+  text-align: center;
+  opacity: 0.8;
+}
+.key.on { color: var(--ink); background: rgba(251, 243, 228, 0.1); }
+.key:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+@media (hover: none), (max-width: 640px) {
+  .key .k { display: none; }
+  .key { font-size: 11px; padding-block: 14px; }
+}
+@media (max-width: 440px) {
+  .key { font-size: 10px; }
+  .seg span { padding-inline: 11px; }
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+</style>
+</head>
+<body>
+
+<main id="stage" aria-label="A pond. Touch or click the water to ring a note.">
+  <canvas id="water"></canvas>
+  <canvas id="over"></canvas>
+  <div class="shade"></div>
+</main>
+
+<header class="top">
+  <div class="title">
+    <h1>Pond Chimes</h1>
+    <p>Touch the water. Left rings low, right rings high. Drag a finger across and the pond plays along.</p>
+  </div>
+  <div class="read" aria-live="polite">
+    <span class="lbl">D major pentatonic</span>
+    <span class="val" id="last">D E F♯ A B</span>
+    <span class="lbl"><span id="count">0</span> stones dropped</span>
+  </div>
+</header>
+
+<footer class="bottom">
+  <div class="dock">
+    <nav class="seg ver" aria-label="Version">
+      <a href="index.html" aria-current="page">V1</a>
+      <a href="v2.html">V2</a>
+      <a href="v3.html">V3</a>
+    </nav>
+    <div class="seg" role="radiogroup" aria-label="Time of day">
+      <label><input type="radio" name="tod" value="dawn"><span>Dawn</span></label>
+      <label><input type="radio" name="tod" value="noon"><span>Noon</span></label>
+      <label><input type="radio" name="tod" value="dusk"><span>Dusk</span></label>
+      <label><input type="radio" name="tod" value="night"><span>Night</span></label>
+    </div>
+    <button class="tog" id="rain" type="button" aria-pressed="false">Rain</button>
+    <button class="tog" id="snd" type="button" aria-pressed="true">Sound</button>
+  </div>
+  <nav id="ruler" aria-label="Notes. Letter keys A to semicolon also play them."></nav>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- Notes: D major pentatonic over two octaves, left to right ----
+  const NAMES = ['D4', 'E4', 'F♯4', 'A4', 'B4', 'D5', 'E5', 'F♯5', 'A5', 'B5'];
+  const SEMI = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+  const FREQ = SEMI.map(s => 440 * Math.pow(2, (62 + s - 69) / 12));
+  const KEYS = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';'];
+  const noteColor = (i, a = 1) => `hsla(${12 + i * 30}, 85%, 74%, ${a})`;
+
+  // ---- Light: four times of day, blended smoothly when switched ----
+  const PAL = {
+    dawn:  { c0: [244, 190, 166], c1: [190, 120, 138], c2: [30, 62, 84],  orb: [255, 238, 204], ox: 0.2,  oy: 0.26, or: 0.07,  stars: 0,    ff: 0.12, padL: 0.9, scrim: [18, 32, 46], pad: [78, 128, 98] },
+    noon:  { c0: [168, 226, 214], c1: [66, 170, 170],  c2: [10, 66, 78],  orb: [255, 255, 240], ox: 0.62, oy: 0.2,  or: 0.05,  stars: 0,    ff: 0,    padL: 1,   scrim: [8, 44, 54],  pad: [58, 130, 86] },
+    dusk:  { c0: [255, 148, 96],  c1: [176, 72, 112],  c2: [24, 24, 66],  orb: [255, 196, 120], ox: 0.78, oy: 0.3,  or: 0.09,  stars: 0.25, ff: 0.75, padL: 0.7, scrim: [20, 16, 52], pad: [44, 86, 78] },
+    night: { c0: [40, 64, 110],   c1: [20, 32, 72],    c2: [3, 6, 16],    orb: [214, 226, 255], ox: 0.3,  oy: 0.22, or: 0.045, stars: 1,    ff: 1,    padL: 0.42, scrim: [4, 8, 22],   pad: [24, 58, 58] }
+  };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const lerpTo = (cur, tgt, k) => {
+    for (const key in tgt) {
+      if (Array.isArray(tgt[key])) for (let i = 0; i < tgt[key].length; i++) cur[key][i] += (tgt[key][i] - cur[key][i]) * k;
+      else cur[key] += (tgt[key] - cur[key]) * k;
+    }
+  };
+
+  const hour = new Date().getHours();
+  let tod = hour >= 5 && hour < 9 ? 'dawn' : hour >= 9 && hour < 17 ? 'noon' : hour >= 17 && hour < 20 ? 'dusk' : 'night';
+  try { const s = localStorage.getItem('pond-chimes-tod'); if (s && PAL[s]) tod = s; } catch (e) {}
+  const pal = clone(PAL[tod]);
+  let settle = 120;
+
+  // ---- DOM ----
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), water = $('water'), over = $('over');
+  const wctx = water.getContext('2d'), octx = over.getContext('2d');
+  const off = document.createElement('canvas'), offctx = off.getContext('2d');
+  const ruler = $('ruler'), lastEl = $('last'), countEl = $('count');
+  const rainBtn = $('rain'), sndBtn = $('snd');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  NAMES.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'key';
+    b.innerHTML = `<span class="n">${n}</span><span class="k">${KEYS[i]}</span>`;
+    b.setAttribute('aria-label', `Play ${n}`);
+    b.addEventListener('click', () => keyStrike(i));
+    ruler.appendChild(b);
+  });
+
+  // ---- Water simulation: 2D wave equation on a coarse grid ----
+  let W = 1, H = 1, cell = 4, gw = 0, gh = 0, DPR = 1;
+  let A, B, damp, stars, img, px32;
+
+  function setup() {
+    const r = stage.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width));
+    H = Math.max(1, Math.round(r.height));
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    cell = Math.max(3, Math.ceil(Math.sqrt(W * H / 110000)));
+    gw = Math.ceil(W / cell) + 2;
+    gh = Math.ceil(H / cell) + 2;
+    A = new Float32Array(gw * gh);
+    B = new Float32Array(gw * gh);
+    damp = new Float32Array(gw * gh);
+    const edge = 14;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      const d = Math.min(x, y, gw - 1 - x, gh - 1 - y);
+      damp[y * gw + x] = 0.9975 * (d >= edge ? 1 : 0.86 + 0.14 * (d / edge));
+    }
+    stars = new Uint8Array(gw * gh);
+    for (let i = 0; i < stars.length; i++) if (Math.random() < 0.006) stars[i] = 110 + Math.random() * 145;
+    off.width = gw; off.height = gh;
+    img = offctx.createImageData(gw, gh);
+    px32 = new Uint32Array(img.data.buffer);
+    water.width = W; water.height = H;
+    over.width = Math.round(W * DPR); over.height = Math.round(H * DPR);
+    octx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    layoutLife();
+  }
+
+  function step() {
+    const w = gw;
+    for (let y = 1; y < gh - 1; y++) {
+      let i = y * w + 1;
+      for (let x = 1; x < w - 1; x++, i++) {
+        B[i] = ((A[i - 1] + A[i + 1] + A[i - w] + A[i + w]) * 0.5 - B[i]) * damp[i];
+      }
+    }
+    const t = A; A = B; B = t;
+  }
+
+  function drop(x, y, amp, radiusPx) {
+    const gx = x / cell + 1, gy = y / cell + 1;
+    const R = Math.max(2.4, radiusPx / cell);
+    const j0 = Math.max(1, Math.floor(gy - R)), j1 = Math.min(gh - 2, Math.ceil(gy + R));
+    const i0 = Math.max(1, Math.floor(gx - R)), i1 = Math.min(gw - 2, Math.ceil(gx + R));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(i - gx, j - gy);
+      if (d < R) A[j * gw + i] -= amp * 0.5 * (1 + Math.cos(Math.PI * d / R));
+    }
+  }
+
+  const rowTab = new Float32Array(256 * 3);
+  function buildRows() {
+    for (let t = 0; t < 256; t++) {
+      const f = t / 255;
+      let a, b, k;
+      if (f < 0.5) { a = pal.c0; b = pal.c1; k = f * 2; } else { a = pal.c1; b = pal.c2; k = (f - 0.5) * 2; }
+      for (let c = 0; c < 3; c++) rowTab[t * 3 + c] = a[c] + (b[c] - a[c]) * k;
+    }
+  }
+
+  function renderWater() {
+    buildRows();
+    const ox = pal.ox * gw, oy = pal.oy * gh;
+    const orad = Math.max(4, pal.or * Math.min(gw, gh));
+    const inv = 1 / (orad * orad);
+    const [orr, org, orb] = pal.orb;
+    const starAmt = pal.stars;
+    const S = 1, REFR = 6, K = 0.7, LX = -0.5, LY = -0.85;
+    const w = gw, hgt = gh;
+    for (let y = 1; y < hgt - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        const nx = (A[i + 1] - A[i - 1]) * S, ny = (A[i + w] - A[i - w]) * S;
+        const rx = x + nx * REFR, ry = y + ny * REFR;
+        let ti = (ry / hgt * 255) | 0;
+        ti = ti < 0 ? 0 : ti > 255 ? 255 : ti;
+        let r = rowTab[ti * 3], g = rowTab[ti * 3 + 1], b = rowTab[ti * 3 + 2];
+        const dx = rx - ox, dy = ry - oy;
+        const d2 = (dx * dx + dy * dy) * inv;
+        const o = 1 / (1 + d2 * d2 * 3) + 0.26 / (1 + d2 * 0.07);
+        r += orr * o; g += org * o; b += orb * o;
+        if (starAmt > 0) {
+          let sx = rx | 0, sy = ry | 0;
+          sx = sx < 0 ? 0 : sx >= w ? w - 1 : sx;
+          sy = sy < 0 ? 0 : sy >= hgt ? hgt - 1 : sy;
+          const s = stars[sy * w + sx] * starAmt;
+          r += s; g += s; b += s * 1.05;
+        }
+        let shade = 1 + (nx * LX + ny * LY) * K;
+        shade = shade < 0.6 ? 0.6 : shade > 1.5 ? 1.5 : shade;
+        r *= shade; g *= shade; b *= shade;
+        r = r > 255 ? 255 : r < 0 ? 0 : r;
+        g = g > 255 ? 255 : g < 0 ? 0 : g;
+        b = b > 255 ? 255 : b < 0 ? 0 : b;
+        px32[i] = 0xff000000 | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
+      }
+    }
+    offctx.putImageData(img, 0, 0);
+    wctx.imageSmoothingEnabled = true;
+    wctx.imageSmoothingQuality = 'high';
+    wctx.drawImage(off, -cell, -cell, gw * cell, gh * cell);
+  }
+
+  let sH = 0, sGX = 0, sGY = 0;
+  function sample(x, y) {
+    let gx = Math.round(x / cell + 1), gy = Math.round(y / cell + 1);
+    gx = gx < 1 ? 1 : gx > gw - 2 ? gw - 2 : gx;
+    gy = gy < 1 ? 1 : gy > gh - 2 ? gh - 2 : gy;
+    const i = gy * gw + gx;
+    sH = A[i]; sGX = A[i + 1] - A[i - 1]; sGY = A[i + gw] - A[i - gw];
+  }
+
+  // ---- Things that live on the pond ----
+  const PADS = [
+    { x: 0.11, y: 0.58, r: 0.058, a: 0.9,  flower: true },
+    { x: 0.2,  y: 0.68, r: 0.036, a: 3.6 },
+    { x: 0.3,  y: 0.46, r: 0.03,  a: 5.4 },
+    { x: 0.86, y: 0.52, r: 0.066, a: 2.2,  flower: true },
+    { x: 0.77, y: 0.65, r: 0.034, a: 4.7 },
+    { x: 0.55, y: 0.7,  r: 0.04,  a: 1.4 },
+    { x: 0.66, y: 0.42, r: 0.028, a: 0.3 }
+  ];
+  PADS.forEach(p => { p.ox = 0; p.oy = 0; p.rot = 0; p.ph = Math.random() * 6; });
+  const FLIES = Array.from({ length: 30 }, () => ({
+    bx: Math.random(), by: 0.12 + Math.random() * 0.7,
+    s1: 0.5 + Math.random(), s2: 0.5 + Math.random(), p1: Math.random() * 6.28, p2: Math.random() * 6.28,
+    f: 0.6 + Math.random() * 1.3, ph: Math.random() * 6.28
+  }));
+  let mPx = 800;
+  function layoutLife() { mPx = Math.min(W, H); }
+
+  const glow = document.createElement('canvas');
+  glow.width = glow.height = 64;
+  (() => {
+    const g = glow.getContext('2d'), grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,250,200,1)');
+    grd.addColorStop(0.18, 'rgba(255,238,140,0.7)');
+    grd.addColorStop(0.5, 'rgba(220,255,120,0.16)');
+    grd.addColorStop(1, 'rgba(220,255,120,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+  })();
+
+  const shadeRGB = (c, l) => `rgb(${(c[0] * l) | 0},${(c[1] * l) | 0},${(c[2] * l) | 0})`;
+
+  function drawPad(p, t) {
+    const r = p.r * mPx;
+    let x = p.x * W, y = p.y * H;
+    sample(x, y);
+    const sway = reduced ? 0 : Math.sin(t * 0.4 + p.ph) * 2;
+    p.ox += (-sGX * 9 - p.ox) * 0.18;
+    p.oy += (-sGY * 9 - p.oy) * 0.18;
+    p.rot += ((sGX - sGY) * 0.5 + Math.sin(t * 0.17 + p.ph) * (reduced ? 0 : 0.05) - p.rot) * 0.12;
+    x += p.ox + sway; y += p.oy + Math.cos(t * 0.33 + p.ph) * (reduced ? 0 : 1.5);
+    const L = pal.padL;
+    octx.save();
+    octx.translate(x, y);
+    octx.rotate(p.a + p.rot);
+    // shadow
+    octx.fillStyle = `rgba(${pal.scrim[0] | 0},${pal.scrim[1] | 0},${pal.scrim[2] | 0},0.35)`;
+    octx.beginPath(); octx.arc(3, 5, r, 0.2, Math.PI * 2 - 0.2); octx.lineTo(3, 5); octx.fill();
+    // pad
+    octx.fillStyle = shadeRGB(pal.pad, 0.55 + 0.6 * L);
+    octx.strokeStyle = shadeRGB(pal.pad, 0.3 + 0.35 * L);
+    octx.lineWidth = 1.2;
+    octx.beginPath(); octx.arc(0, 0, r, 0.2, Math.PI * 2 - 0.2); octx.lineTo(0, 0); octx.closePath();
+    octx.fill(); octx.stroke();
+    // veins
+    octx.strokeStyle = shadeRGB(pal.pad, 0.35 + 0.5 * L);
+    octx.lineWidth = 0.8;
+    for (let k = 0; k < 9; k++) {
+      const a = 0.45 + k * ((Math.PI * 2 - 0.9) / 8);
+      octx.beginPath(); octx.moveTo(0, 0); octx.lineTo(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92); octx.stroke();
+    }
+    octx.restore();
+    if (p.flower) drawFlower(x - r * 0.12, y - r * 0.1, r * 0.62, p.rot * 2 + p.ph, L);
+  }
+
+  function drawFlower(x, y, r, rot, L) {
+    octx.save();
+    octx.translate(x, y);
+    octx.rotate(rot);
+    const lit = 0.5 + 0.5 * L;
+    const ring = (n, len, wid, col, off0) => {
+      octx.fillStyle = col;
+      for (let k = 0; k < n; k++) {
+        octx.save();
+        octx.rotate(off0 + k * Math.PI * 2 / n);
+        octx.beginPath(); octx.ellipse(0, -len * 0.55, wid, len * 0.55, 0, 0, Math.PI * 2); octx.fill();
+        octx.restore();
+      }
+    };
+    ring(8, r, r * 0.26, shadeRGB([236, 150, 176], lit), 0);
+    ring(8, r * 0.76, r * 0.22, shadeRGB([250, 188, 204], lit), Math.PI / 8);
+    ring(6, r * 0.46, r * 0.17, shadeRGB([255, 222, 228], lit), 0.2);
+    octx.fillStyle = shadeRGB([255, 214, 96], lit);
+    octx.beginPath(); octx.arc(0, 0, r * 0.13, 0, Math.PI * 2); octx.fill();
+    octx.restore();
+  }
+
+  const rings = [], labels = [];
+  let T = 0;
+
+  function drawOverlay(t) {
+    octx.clearRect(0, 0, W, H);
+    for (const p of PADS) drawPad(p, t);
+
+    // Expanding rings that follow the wave front, tinted by the note.
+    octx.lineWidth = 1.5;
+    for (let k = rings.length - 1; k >= 0; k--) {
+      const rg = rings[k], age = t - rg.t0;
+      if (age > 2.2) { rings.splice(k, 1); continue; }
+      octx.strokeStyle = noteColor(rg.i, (1 - age / 2.2) * 0.6 * rg.v);
+      octx.beginPath(); octx.arc(rg.x, rg.y, 10 + age * 0.68 * 120 * cell, 0, Math.PI * 2); octx.stroke();
+    }
+
+    // Fireflies, excited by passing ripples.
+    const ffAmt = pal.ff;
+    if (ffAmt > 0.01) {
+      octx.globalCompositeOperation = 'lighter';
+      const sp = reduced ? 0.3 : 1;
+      for (const f of FLIES) {
+        const x = (f.bx + 0.07 * Math.sin(t * 0.13 * f.s1 * sp + f.p1) + 0.04 * Math.sin(t * 0.31 * f.s2 * sp + f.p2)) * W;
+        const y = (f.by + 0.06 * Math.cos(t * 0.11 * f.s2 * sp + f.p2) + 0.03 * Math.sin(t * 0.37 * f.s1 * sp + f.p1)) * H;
+        sample(x, y);
+        const blink = Math.pow(0.5 + 0.5 * Math.sin(t * f.f + f.ph), 3);
+        const a = Math.min(1, (0.1 + blink * 0.9 + Math.abs(sH) * 0.5) * ffAmt);
+        const sz = 26 + a * 20;
+        octx.globalAlpha = a;
+        octx.drawImage(glow, x - sz / 2, y - sz / 2, sz, sz);
+      }
+      octx.globalAlpha = 1;
+      octx.globalCompositeOperation = 'source-over';
+    }
+
+    // Floating note names.
+    octx.font = '500 13px "DM Mono", ui-monospace, monospace';
+    octx.textAlign = 'center';
+    for (let k = labels.length - 1; k >= 0; k--) {
+      const lb = labels[k], age = t - lb.t0;
+      if (age > 1.8) { labels.splice(k, 1); continue; }
+      octx.fillStyle = noteColor(lb.i, 1 - age / 1.8);
+      octx.fillText(NAMES[lb.i], lb.x, lb.y - 18 - (reduced ? 0 : age * 22));
+    }
+  }
+
+  // ---- Sound ----
+  let ac = null, master, comp, reverb, voices = 0, soundOn = true;
+  function ensureAudio() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      ac = new AC();
+      master = ac.createGain(); master.gain.value = soundOn ? 0.85 : 0;
+      comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.ratio.value = 4;
+      reverb = ac.createConvolver();
+      const len = Math.floor(ac.sampleRate * 2.8), ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = ir.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      }
+      reverb.buffer = ir;
+      const wet = ac.createGain(); wet.gain.value = 0.5;
+      reverb.connect(wet); wet.connect(comp);
+      comp.connect(master); master.connect(ac.destination);
+    } catch (e) { ac = null; }
+  }
+
+  function chime(i, vel, pan) {
+    if (!ac || !soundOn || voices > 22) return;
+    const t = ac.currentTime, f = FREQ[i], dur = 3.2 - i * 0.12;
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.42 * vel, t + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    if (p) { p.pan.value = pan; env.connect(p); }
+    const out = p || env;
+    const dry = ac.createGain(); dry.gain.value = 0.85;
+    out.connect(dry); dry.connect(comp);
+    out.connect(reverb);
+    const parts = [[1, 1, dur], [2.005, 0.28, dur * 0.55], [3.01, 0.1, dur * 0.25], [4.2, 0.05, 0.18]];
+    voices++;
+    parts.forEach(([m, g, d], k) => {
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      og.gain.setValueAtTime(g, t);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(og); og.connect(env);
+      o.start(t); o.stop(t + d + 0.05);
+      if (k === 0) o.onended = () => { voices--; try { env.disconnect(); } catch (e) {} };
+    });
+  }
+
+  // ---- Playing ----
+  let stones = 0;
+  const colOf = x => Math.max(0, Math.min(9, Math.floor(x / W * 10)));
+
+  function strike(x, y, o = {}) {
+    const vel = o.vel ?? 1, amp = o.amp ?? 1.7, i = colOf(x);
+    drop(x, y, amp * (0.6 + 0.4 * vel), 15);
+    chime(i, vel * (0.55 + 0.45 * (y / H)), (x / W) * 1.6 - 0.8);
+    rings.push({ x, y, i, t0: T, v: vel });
+    labels.push({ x, y, i, t0: T });
+    if (!o.seed) {
+      stones++;
+      countEl.textContent = stones;
+      lastEl.textContent = `${NAMES[i]} · ${Math.round(FREQ[i])} Hz`;
+    }
+    const k = ruler.children[i];
+    if (k) k.animate([{ backgroundColor: noteColor(i, 0.38) }, { backgroundColor: noteColor(i, 0) }], { duration: 900 });
+  }
+
+  function keyStrike(i) {
+    ensureAudio();
+    strike((i + 0.5) / 10 * W, H * (0.25 + Math.random() * 0.45), { vel: 0.9 });
+  }
+
+  let dragging = false, lastCol = -1, lastX = 0, lastY = 0;
+  const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const setHover = i => { for (let k = 0; k < ruler.children.length; k++) ruler.children[k].classList.toggle('on', k === i); };
+
+  stage.addEventListener('pointerdown', e => {
+    ensureAudio();
+    const [x, y] = local(e);
+    dragging = true; lastCol = colOf(x); lastX = x; lastY = y;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    strike(x, y);
+  });
+  stage.addEventListener('pointermove', e => {
+    const [x, y] = local(e);
+    const c = colOf(x);
+    setHover(c);
+    if (!dragging) return;
+    if (c !== lastCol) {
+      lastCol = c;
+      strike(x, y, { vel: 0.5, amp: 0.9 });
+      lastX = x; lastY = y;
+    } else if (Math.hypot(x - lastX, y - lastY) > 16) {
+      drop(x, y, 0.5, 11);
+      lastX = x; lastY = y;
+    }
+  });
+  const end = () => { dragging = false; };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  stage.addEventListener('pointerleave', () => setHover(-1));
+
+  addEventListener('keydown', e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const i = KEYS.indexOf(e.key.toUpperCase());
+    if (i >= 0) { e.preventDefault(); keyStrike(i); setHover(i); }
+  });
+  addEventListener('keyup', () => setHover(-1));
+
+  // ---- Controls ----
+  document.querySelectorAll('input[name="tod"]').forEach(inp => {
+    inp.checked = inp.value === tod;
+    inp.addEventListener('change', () => {
+      tod = inp.value; settle = 180;
+      try { localStorage.setItem('pond-chimes-tod', tod); } catch (e) {}
+    });
+  });
+
+  let rainOn = false, nextRain = 0;
+  rainBtn.addEventListener('click', () => {
+    ensureAudio();
+    rainOn = !rainOn;
+    rainBtn.setAttribute('aria-pressed', rainOn);
+    nextRain = 0;
+  });
+  sndBtn.addEventListener('click', () => {
+    ensureAudio();
+    soundOn = !soundOn;
+    sndBtn.setAttribute('aria-pressed', soundOn);
+    if (master) master.gain.value = soundOn ? 0.85 : 0;
+  });
+
+  // ---- Main loop ----
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now; T += dt; acc += dt;
+    let n = 0;
+    while (acc >= 1 / 120 && n < 5) { step(); acc -= 1 / 120; n++; }
+    if (n === 5) acc = 0;
+
+    lerpTo(pal, PAL[tod], 1 - Math.exp(-dt * 3));
+    if (settle > 0) {
+      settle--;
+      document.documentElement.style.setProperty('--scrim', pal.scrim.map(v => v | 0).join(','));
+    }
+
+    if (rainOn && now > nextRain) {
+      strike(40 + Math.random() * (W - 80), H * (0.12 + Math.random() * 0.62), { vel: 0.3 + Math.random() * 0.3, amp: 1.2 });
+      nextRain = now + 450 + Math.random() * 950;
+    }
+
+    renderWater();
+    drawOverlay(T);
+    requestAnimationFrame(frame);
+  }
+
+  let rt = 0;
+  const queueSetup = () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      const r = stage.getBoundingClientRect();
+      if (Math.round(r.width) !== W || Math.round(r.height) !== H) setup();
+    }, 150);
+  };
+  addEventListener('resize', queueSetup);
+  if (window.ResizeObserver) new ResizeObserver(queueSetup).observe(stage);
+
+  setup();
+  document.documentElement.style.setProperty('--scrim', pal.scrim.map(v => v | 0).join(','));
+  // A few silent stones so the pond is already moving when it opens.
+  [[0.36, 0.52, 0], [0.68, 0.34, 650], [0.5, 0.64, 1300]].forEach(([fx, fy, ms]) =>
+    setTimeout(() => strike(fx * W, fy * H, { seed: true, amp: 1.5 }), ms));
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialogue Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff7a3d'/><g fill='%23fff'><rect x='7' y='12' width='3' height='8' rx='1.5'/><rect x='12' y='7' width='3' height='18' rx='1.5'/><rect x='17' y='10' width='3' height='12' rx='1.5'/><rect x='22' y='14' width='3' height='4' rx='1.5'/></g></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
+
+<!-- ============================ HEADER ============================ -->
+<header class="topbar">
+  <button class="icon-btn only-mobile" id="btnSidebar" aria-label="Show folders">☰</button>
+  <a class="brand" href="/" aria-label="Dialogue Studio home">
+    <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="brand-text">Dialogue<b>Studio</b></span>
+  </a>
+  <label class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="search" placeholder="Search every clip…  ( / )" autocomplete="off">
+  </label>
+  <div class="top-actions">
+    <span class="stat" id="libStats"></span>
+    <button class="btn ghost" id="btnJob" hidden><span class="pulse"></span><span id="jobLabel">Job running</span></button>
+    <button class="btn ghost" id="btnUpload" title="Upload audio/video files">⬆ Upload</button>
+    <button class="btn primary" id="btnExtract" title="Extract clips from YouTube or a file">✦ Extract</button>
+    <button class="icon-btn" id="btnTheme" aria-label="Toggle light/dark theme" title="Theme">◐</button>
+    <button class="icon-btn" id="btnHelp" aria-label="Keyboard shortcuts" title="Shortcuts (?)">?</button>
+  </div>
+  <input type="file" id="uploadInput" multiple accept="audio/*,video/*,.opus,.flac,.m4a,.mkv" hidden>
+</header>
+
+<div class="layout">
+  <!-- ============================ SIDEBAR ============================ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-section">
+      <button class="side-item special" data-view="all"><span class="ico">◎</span><span class="label">All clips</span><span class="count" id="countAll"></span></button>
+      <button class="side-item special" data-view="favorites"><span class="ico">★</span><span class="label">Favourites</span><span class="count" id="countFav"></span></button>
+      <button class="side-item special" data-view="recent"><span class="ico">◷</span><span class="label">Recently edited</span></button>
+    </div>
+    <div class="side-head">
+      <span>Folders</span>
+      <button class="icon-btn small" id="btnNewFolder" aria-label="New folder" title="New folder">＋</button>
+    </div>
+    <nav class="side-section folders" id="folderList"></nav>
+    <div class="side-section bottom">
+      <button class="side-item trash" data-view="trash"><span class="ico">🗑</span><span class="label">Trash</span><span class="count" id="countTrash"></span></button>
+    </div>
+  </aside>
+
+  <!-- ============================ CLIP LIST ============================ -->
+  <main class="main" id="main">
+    <section class="list-head">
+      <div class="crumbs">
+        <h1 id="viewTitle">All clips</h1>
+        <p id="viewSub" class="muted"></p>
+      </div>
+      <div class="list-tools">
+        <div class="folder-tools" id="folderTools" hidden>
+          <button class="btn ghost small" id="btnRenameFolder">✎ Rename folder</button>
+          <button class="btn ghost small danger" id="btnDeleteFolder">Delete folder</button>
+        </div>
+        <button class="btn ghost small danger" id="btnEmptyTrash" hidden>Empty trash</button>
+        <select id="sortBy" class="select small" aria-label="Sort clips">
+          <option value="name">Name A→Z</option>
+          <option value="-name">Name Z→A</option>
+          <option value="-mtime">Newest first</option>
+          <option value="mtime">Oldest first</option>
+          <option value="-duration">Longest first</option>
+          <option value="duration">Shortest first</option>
+          <option value="-size">Largest first</option>
+        </select>
+      </div>
+    </section>
+
+    <div class="clip-table-head">
+      <label class="check"><input type="checkbox" id="checkAll" aria-label="Select all"><span></span></label>
+      <span></span><span>Name</span><span class="col-dur">Length</span><span class="col-fmt">Type</span><span class="col-size">Size</span><span></span>
+    </div>
+    <ul class="clips" id="clipList" aria-label="Clips"></ul>
+    <div class="empty" id="emptyState" hidden>
+      <div class="reel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <h2 id="emptyTitle">No clips here yet</h2>
+      <p id="emptyText" class="muted">Drop audio files anywhere on this page, or press <b>Extract</b> to pull dialogues from YouTube.</p>
+    </div>
+  </main>
+
+  <!-- ============================ EDITOR ============================ -->
+  <aside class="editor" id="editor" hidden aria-label="Clip editor">
+    <div class="ed-head">
+      <div class="ed-title">
+        <span class="badge" id="edExt">WAV</span>
+        <h2 id="edName" title="Click to rename" tabindex="0">clip</h2>
+        <button class="icon-btn small" id="edRename" aria-label="Rename" title="Rename (F2)">✎</button>
+      </div>
+      <div class="ed-head-actions">
+        <button class="icon-btn small" id="edFav" aria-label="Favourite" title="Favourite (F)">☆</button>
+        <a class="icon-btn small" id="edDownload" aria-label="Download" title="Download">⬇</a>
+        <button class="icon-btn small" id="edClose" aria-label="Close editor" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+    <p class="ed-meta muted" id="edMeta"></p>
+
+    <div class="wave-wrap" id="waveWrap">
+      <canvas id="ruler" height="22"></canvas>
+      <canvas id="wave"></canvas>
+      <div class="wave-loading" id="waveLoading"><span class="spinner"></span> Drawing waveform…</div>
+      <div class="zoom">
+        <button class="icon-btn tiny" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <input type="range" id="zoom" min="1" max="60" step="0.5" value="1" aria-label="Zoom">
+        <button class="icon-btn tiny" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">＋</button>
+      </div>
+    </div>
+    <input type="range" id="scroll" class="scrollbar" min="0" max="1000" value="0" aria-label="Scroll waveform" hidden>
+
+    <div class="transport">
+      <button class="round big" id="edPlay" aria-label="Play/pause" title="Play/Pause (Space)">▶</button>
+      <button class="round" id="edPlaySel" aria-label="Play selection" title="Play selection (P)">▷▢</button>
+      <button class="round" id="edLoop" aria-label="Loop" title="Loop (L)" aria-pressed="false">↻</button>
+      <div class="times">
+        <span class="t-now mono" id="edNow">0:00.00</span>
+        <span class="muted">/</span>
+        <span class="mono muted" id="edDur">0:00.00</span>
+      </div>
+      <div class="sel-box">
+        <label>Start <input class="mono time-in" id="selStart" value="—" aria-label="Selection start"></label>
+        <label>End <input class="mono time-in" id="selEnd" value="—" aria-label="Selection end"></label>
+        <span class="mono muted" id="selLen"></span>
+      </div>
+    </div>
+    <div class="mini-tools">
+      <button class="chip" id="setIn" title="Set start at playhead ( [ )">⇤ Start here</button>
+      <button class="chip" id="setOut" title="Set end at playhead ( ] )">End here ⇥</button>
+      <button class="chip" id="selAll" title="Select all (A)">Select all</button>
+      <button class="chip" id="selClear" title="Clear selection (Esc)">Clear</button>
+      <button class="chip" id="splitHere" title="Split into two clips at the playhead (S)">✂ Split at playhead</button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" class="tab active" data-tab="cut">✂ Trim / Cut</button>
+      <button role="tab" class="tab" data-tab="fx">✨ Effects</button>
+      <button role="tab" class="tab" data-tab="export">⇄ Convert</button>
+    </div>
+
+    <div class="tab-panel" data-panel="cut">
+      <div class="mode-cards" role="radiogroup" aria-label="What to do with the selection">
+        <label class="mode-card"><input type="radio" name="mode" value="keep" checked>
+          <span class="mc-ico" aria-hidden="true"><i class="off"></i><i></i><i class="off"></i></span><b>Trim</b><small>Keep only the selection</small></label>
+        <label class="mode-card"><input type="radio" name="mode" value="remove">
+          <span class="mc-ico" aria-hidden="true"><i></i><i class="gap"></i><i></i></span><b>Cut out</b><small>Delete the selection</small></label>
+        <label class="mode-card"><input type="radio" name="mode" value="none">
+          <span class="mc-ico" aria-hidden="true"><i></i><i></i><i></i></span><b>Whole clip</b><small>Ignore the selection</small></label>
+      </div>
+      <p class="hint muted">Drag on the waveform to select. Drag the orange handles to adjust. Click to move the playhead. <kbd>Ctrl</kbd>+scroll zooms.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="fx" hidden>
+      <div class="presets" id="presets">
+        <button class="preset" data-preset="chipmunk">🐿️ Chipmunk</button>
+        <button class="preset" data-preset="demon">👹 Demon</button>
+        <button class="preset" data-preset="slowmo">🐢 Slow-mo</button>
+        <button class="preset" data-preset="fast">⚡ Fast-forward</button>
+        <button class="preset" data-preset="loud">🔊 Loud &amp; clean</button>
+        <button class="preset" data-preset="reverse">🔁 Reverse</button>
+        <button class="preset" data-preset="drama">🎭 Dramatic fade</button>
+        <button class="preset ghost" data-preset="reset">Reset</button>
+      </div>
+      <div class="sliders">
+        <label class="slider"><span>Volume</span><input type="range" id="fxGain" min="-20" max="20" step="0.5" value="0"><output data-unit="dB">0 dB</output></label>
+        <label class="slider"><span>Speed</span><input type="range" id="fxSpeed" min="0.5" max="2" step="0.05" value="1"><output data-unit="×">1×</output></label>
+        <label class="slider"><span>Pitch</span><input type="range" id="fxPitch" min="-12" max="12" step="1" value="0"><output data-unit="st">0 st</output></label>
+        <label class="slider"><span>Fade in</span><input type="range" id="fxFadeIn" min="0" max="5" step="0.1" value="0"><output data-unit="s">0 s</output></label>
+        <label class="slider"><span>Fade out</span><input type="range" id="fxFadeOut" min="0" max="5" step="0.1" value="0"><output data-unit="s">0 s</output></label>
+      </div>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="fxNormalize"><span></span>Normalise loudness</label>
+        <label class="toggle"><input type="checkbox" id="fxTrimSilence"><span></span>Trim silent ends</label>
+        <label class="toggle"><input type="checkbox" id="fxReverse"><span></span>Reverse</label>
+      </div>
+      <p class="hint muted">Effects are applied when you <b>Preview</b> or <b>Save</b>. Speed keeps the pitch; Pitch keeps the speed.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="export" hidden>
+      <div class="formats" id="formatPills" role="radiogroup" aria-label="Output format"></div>
+      <div class="grid2">
+        <label class="field" id="bitrateField"><span>Quality</span>
+          <select id="exBitrate" class="select">
+            <option value="">Default</option><option>96k</option><option>128k</option><option>160k</option>
+            <option>192k</option><option>256k</option><option>320k</option>
+          </select></label>
+        <label class="field"><span>Sample rate</span>
+          <select id="exRate" class="select">
+            <option value="">Keep original</option><option value="22050">22.05 kHz</option>
+            <option value="44100">44.1 kHz</option><option value="48000">48 kHz</option>
+          </select></label>
+        <label class="field"><span>Channels</span>
+          <select id="exChannels" class="select">
+            <option value="">Keep original</option><option value="mono">Mono</option><option value="stereo">Stereo</option>
+          </select></label>
+      </div>
+      <div class="video-opts" id="videoOpts" hidden>
+        <p class="sub-title">MP4 picture</p>
+        <div class="video-styles" role="radiogroup" aria-label="MP4 picture">
+          <label class="vstyle"><input type="radio" name="vstyle" value="none"><span class="vs-prev vs-none">♪</span>Audio only</label>
+          <label class="vstyle"><input type="radio" name="vstyle" value="color" checked><span class="vs-prev vs-color"></span>Solid colour</label>
+          <label class="vstyle"><input type="radio" name="vstyle" value="waveform"><span class="vs-prev vs-wave"><i></i><i></i><i></i><i></i><i></i><i></i></span>Waveform</label>
+          <label class="vstyle"><input type="radio" name="vstyle" value="image"><span class="vs-prev vs-img" id="vsImgPrev">🖼</span>Image</label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Size</span>
+            <select id="vSize" class="select">
+              <option value="1280x720">Landscape 720p</option><option value="1920x1080">Landscape 1080p</option>
+              <option value="1080x1920">Reels / Shorts 9:16</option><option value="720x1280">Portrait 720p</option>
+              <option value="1080x1080">Square</option>
+            </select></label>
+          <label class="field"><span>Background</span><input type="color" id="vColor" value="#000000"></label>
+          <label class="field" id="waveColorField"><span>Wave colour</span><input type="color" id="vWave" value="#ff7a3d"></label>
+          <label class="field" id="imageField"><span>Image</span>
+            <button class="btn ghost small" id="vImageBtn" type="button">Choose image…</button>
+            <input type="file" id="vImage" accept="image/*" hidden></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-box" id="previewBox" hidden>
+      <div class="pv-head"><b>Preview</b><button class="icon-btn tiny" id="pvClose" aria-label="Close preview">✕</button></div>
+      <audio id="pvAudio" controls hidden></audio>
+      <video id="pvVideo" controls playsinline hidden></video>
+    </div>
+
+    <div class="save-bar">
+      <div class="save-fields">
+        <label class="field grow"><span>Save as</span><input id="outName" class="input" autocomplete="off"></label>
+        <label class="field"><span>Folder</span><select id="outFolder" class="select"></select></label>
+      </div>
+      <div class="save-actions">
+        <button class="btn ghost" id="btnPreview" title="Render and listen before saving (Ctrl+Enter)">▶ Preview</button>
+        <button class="btn ghost danger" id="btnReplace" title="Overwrite this clip (the old version goes to Trash)">Replace original</button>
+        <button class="btn primary" id="btnSave" title="Save as a new clip (Ctrl+S)">Save new clip</button>
+      </div>
+      <p class="summary muted" id="summary"></p>
+    </div>
+  </aside>
+</div>
+
+<!-- ============================ SELECTION BAR ============================ -->
+<div class="selbar" id="selbar" hidden>
+  <span class="sb-count" id="sbCount">0 selected</span>
+  <button class="btn ghost small" data-bulk="merge">⧉ Merge</button>
+  <button class="btn ghost small" data-bulk="convert">⇄ Convert</button>
+  <button class="btn ghost small" data-bulk="move">➜ Move</button>
+  <button class="btn ghost small" data-bulk="copy">⎘ Copy</button>
+  <button class="btn ghost small" data-bulk="zip">⬇ ZIP</button>
+  <button class="btn ghost small" data-bulk="restore" hidden>↺ Restore</button>
+  <button class="btn ghost small danger" data-bulk="delete">🗑 Delete</button>
+  <button class="icon-btn small" data-bulk="clear" aria-label="Clear selection">✕</button>
+</div>
+
+<!-- ============================ PLAYER BAR ============================ -->
+<footer class="player" id="player">
+  <div class="pl-info">
+    <div class="pl-art" id="plArt" aria-hidden="true"><span class="eq small"><i></i><i></i><i></i><i></i></span></div>
+    <div class="pl-text">
+      <b id="plName">Nothing playing</b>
+      <small class="muted" id="plFolder">Pick a clip to start</small>
+    </div>
+  </div>
+  <div class="pl-center">
+    <div class="pl-buttons">
+      <button class="icon-btn" id="plPrev" aria-label="Previous clip" title="Previous (Shift+←)">⏮</button>
+      <button class="round big" id="plPlay" aria-label="Play/pause">▶</button>
+      <button class="icon-btn" id="plNext" aria-label="Next clip" title="Next (Shift+→)">⏭</button>
+      <button class="icon-btn" id="plAuto" aria-label="Autoplay next" title="Autoplay next clip" aria-pressed="false">⇉</button>
+    </div>
+    <div class="pl-progress">
+      <span class="mono small" id="plNow">0:00</span>
+      <input type="range" id="plSeek" min="0" max="1000" value="0" aria-label="Seek">
+      <span class="mono small" id="plDur">0:00</span>
+    </div>
+  </div>
+  <div class="pl-right">
+    <select id="plRate" class="select small" aria-label="Playback speed" title="Playback speed">
+      <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+      <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+    </select>
+    <span aria-hidden="true">🔈</span>
+    <input type="range" id="plVol" min="0" max="1" step="0.01" value="0.9" aria-label="Volume">
+  </div>
+  <audio id="audio" preload="auto"></audio>
+</footer>
+
+<!-- ============================ MODALS ============================ -->
+<div class="modal-back" id="modalBack" hidden>
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head"><h3 id="modalTitle"></h3><button class="icon-btn small" id="modalClose" aria-label="Close">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div class="drop-overlay" id="dropOverlay" hidden>
+  <div class="drop-card"><div class="drop-ico">⬇</div><b>Drop to upload</b><span class="muted" id="dropTarget"></span></div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -4,6 +4,7 @@ faster-whisper>=1.1.0
 tqdm>=4.66.0
 numpy>=1.24.0
 rapidocr>=3.0
+flask>=3.0                 # web UI (src/webui.py)
 # GPU OCR. Also brings the CUDA/cuDNN libraries that faster-whisper uses.
 # NOTE: faster-whisper also pulls in the CPU "onnxruntime", which shadows this package.
 # After installing this file, run:

@@ -123,6 +123,30 @@ python src/main.py --file temp_downloads/some_audio.wav
 
 ---
 
+## 🎛️ Dialogue Studio — the web UI
+
+Browse, play and edit every clip from your browser instead of Explorer + an audio editor.
+
+```powershell
+python src/webui.py          # or double-click start_webui.bat → opens http://127.0.0.1:5000
+```
+
+| | What you can do |
+|---|---|
+| 🎧 **Play** | Waveform player with zoom, loop, play-selection, playback speed, autoplay-next |
+| ✂️ **Edit** | Drag on the waveform to select → **Trim** (keep it), **Cut out** (remove it), or **Split** at the playhead |
+| ⧉ **Merge** | Select clips → reorder by dragging → join with a silent gap or a crossfade |
+| ✨ **Effects** | Volume, loudness normalise, fade in/out, speed, pitch, reverse, trim silent ends — plus one-tap presets (🐿️ Chipmunk, 👹 Demon, 🐢 Slow-mo…) |
+| ⇄ **Convert** | MP3 · WAV · M4A · AAC · FLAC · OGG · OPUS · **MP4** (audio-only, solid colour, animated waveform, or your own image; 16:9, 9:16 Reels/Shorts, square) |
+| ✎ **Organise** | Rename clips & folders, move/copy (or drag onto a folder), favourites, search, sort, ZIP download |
+| ✦ **Extract** | Run the clipper on a YouTube URL or an uploaded file with a live log — or grab a video's full audio / just a time range of it |
+
+Every edit can be **previewed** before saving, and saved as a new clip or over the original. Nothing is lost: deleted and replaced clips go to a **Trash** you can restore from. Press <kbd>?</kbd> in the app for keyboard shortcuts.
+
+The server listens on `127.0.0.1` only. Use `--port 8080` to change the port, `--no-browser` to skip opening a tab.
+
+---
+
 ## ⚡ GPU acceleration
 
 Built and tuned for an **NVIDIA RTX 4060**, but any CUDA-capable GPU benefits.
